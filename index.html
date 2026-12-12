@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESP32 Arduino C – Interactive Tutorial</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2430;--mut:#667085;--acc:#0a7d6e;--ok:#12803c;--bad:#c0392b;--code:#1e2530;--line:#e3e7ed}
+@media(prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1a2029;--ink:#e6eaf0;--mut:#98a2b3;--acc:#2dd4bf;--ok:#4ade80;--bad:#f87171;--code:#0b0f14;--line:#2a323d}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);display:flex;min-height:100vh}
+nav{width:270px;background:var(--card);border-right:1px solid var(--line);padding:16px;position:sticky;top:0;height:100vh;overflow:auto;flex-shrink:0}
+nav h1{font-size:18px;margin:0 0 4px}
+nav small{color:var(--mut)}
+.bar{height:6px;background:var(--line);border-radius:3px;margin:10px 0 14px}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:3px;width:0;transition:width .3s}
+nav a{display:block;padding:7px 10px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:14px;cursor:pointer}
+nav a:hover{background:var(--bg)}
+nav a.on{background:var(--acc);color:#fff}
+nav a.done::after{content:" ✓";color:var(--ok);font-weight:700}
+nav a.on.done::after{color:#fff}
+main{flex:1;max-width:820px;padding:28px 24px 80px;margin:0 auto;min-width:0}
+h2{margin-top:0;font-size:28px}
+h3{margin-top:28px}
+pre{background:var(--code);color:#e6edf3;padding:14px 16px;border-radius:8px;overflow:auto;font:14px/1.5 Consolas,monospace;margin:12px 0}
+code{font-family:Consolas,monospace;background:var(--line);padding:1px 5px;border-radius:4px;font-size:.92em}
+pre code{background:none;padding:0}
+.k{color:#ff7b72}.t{color:#79c0ff}.c{color:#8b949e}.s{color:#a5d6ff}.n{color:#ffa657}
+.py{border-left:4px solid #f5c542;background:var(--card);padding:10px 14px;border-radius:0 8px 8px 0;margin:14px 0}
+.tip{border-left:4px solid var(--acc);background:var(--card);padding:10px 14px;border-radius:0 8px 8px 0;margin:14px 0}
+.quiz{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:22px 0}
+.quiz h4{margin:0 0 8px;color:var(--acc)}
+.opt{display:block;width:100%;text-align:left;padding:9px 12px;margin:6px 0;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font:inherit;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--acc)}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,transparent)}
+.opt.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,transparent)}
+.fill input{font:15px Consolas,monospace;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:150px}
+.fill button,.nextb button{background:var(--acc);color:#fff;border:0;padding:8px 16px;border-radius:8px;font:inherit;cursor:pointer;margin-left:6px}
+.fb{margin-top:8px;font-size:15px}.fb.ok{color:var(--ok)}.fb.bad{color:var(--bad)}
+.nextb{display:flex;justify-content:space-between;margin-top:30px}
+.nextb button{margin:0}.nextb .sec{background:var(--line);color:var(--ink)}
+@media(max-width:760px){body{display:block}nav{width:auto;height:auto;position:static;border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<nav>
+  <h1>ESP32 · Arduino C</h1>
+  <small id="pct">0% complete</small>
+  <div class="bar"><i id="fill"></i></div>
+  <div id="menu"></div>
+</nav>
+<main id="main"></main>
+
+<script>
+// ---------- lesson data ----------
+// quiz types: {q, opts:[...], a:index, why}  |  {q:"text with ___", fill:["accepted","answers"], why}
+const L = [
+
+{t:"1. What is an ESP32?", h:`
+<p>An <b>ESP32</b> is a tiny computer on a chip (a <i>microcontroller</i>) with Wi-Fi and Bluetooth built in. It has <b>pins</b> that can switch LEDs on, read buttons and sensors, and drive motors.</p>
+<p>You write a program called a <b>sketch</b>, compile it on your PC, and upload it over USB. After that it runs on its own, forever, until power is removed.</p>
+<div class="py"><b>Coming from Python or blocks?</b> There is no operating system and no <code>python script.py</code>. Your code <i>is</i> the whole machine. It starts at power-on and never "ends".</div>
+<h3>Set up (once)</h3>
+<ol>
+<li>Install the <b>Arduino IDE 2</b> (arduino.cc/en/software).</li>
+<li><i>File → Preferences → Additional boards manager URLs</i>: add <code>https://espressif.github.io/arduino-esp32/package_esp32_index.json</code></li>
+<li><i>Tools → Board → Boards Manager</i>: install <b>esp32 by Espressif</b>.</li>
+<li>Pick your board (e.g. <i>ESP32 Dev Module</i>) and the COM port, then press <b>Upload</b>.</li>
+</ol>
+<div class="tip">If upload hangs on "Connecting…", hold the <b>BOOT</b> button on the board until it starts.</div>`,
+ q:[{q:"What do you do with a sketch?", opts:["Run it directly on the PC","Compile it and upload it to the ESP32","Email it to Espressif"], a:1, why:"The PC compiles it; the ESP32 runs it."},
+    {q:"Once uploaded, your program runs…", opts:["only while the USB cable is attached to the IDE","until power is removed (and again at next power-on)","once, then stops"], a:1, why:"It is stored in flash memory and restarts on every power-up."}]},
+
+{t:"2. setup() and loop()", h:`
+<p>Every Arduino sketch has two special functions:</p>
+<pre><code><span class="t">void</span> setup() {
+  <span class="c">// runs ONCE at start</span>
+}
+
+<span class="t">void</span> loop() {
+  <span class="c">// runs again and again, forever</span>
+}</code></pre>
+<div class="py"><b>Python:</b> think of it as<br>
+<code>setup()</code><br><code>while True: loop()</code><br>
+<b>Blocks:</b> <code>setup()</code> = "on start", <code>loop()</code> = "forever".</div>
+<h3>C syntax vs Python</h3>
+<ul>
+<li>Blocks use <code>{ }</code> not indentation (indent anyway for readability).</li>
+<li>Every statement ends with <code>;</code></li>
+<li>Comments: <code>// one line</code> and <code>/* many lines */</code></li>
+<li><code>void</code> means "this function returns nothing".</li>
+<li>Upper/lower case matters: <code>Loop()</code> is not <code>loop()</code>.</li>
+</ul>`,
+ q:[{q:"Which function runs only once, at startup?", opts:["loop()","setup()","main()"], a:1, why:"setup() once; loop() forever."},
+    {q:"Which ends a C statement?", opts:["a colon  :","a semicolon  ;","nothing, it is the newline"], a:1, why:"C ignores newlines; the semicolon is the terminator."},
+    {q:"Fill in: a single-line comment starts with ___", fill:["//"], why:"// comments out the rest of the line."}]},
+
+{t:"3. Variables & types", h:`
+<p>In Python you write <code>x = 5</code> and Python figures out the type. In C you must <b>declare the type</b> first, and it can never change.</p>
+<pre><code><span class="t">int</span>   count = <span class="n">10</span>;        <span class="c">// whole number</span>
+<span class="t">float</span> temp  = <span class="n">23.5</span>;      <span class="c">// decimal number</span>
+<span class="t">bool</span>  on    = <span class="k">true</span>;      <span class="c">// true / false (lowercase!)</span>
+<span class="t">char</span>  letter = <span class="s">'A'</span>;     <span class="c">// ONE character, single quotes</span>
+<span class="t">String</span> name = <span class="s">"ESP32"</span>; <span class="c">// text, double quotes</span></code></pre>
+<div class="py"><b>Python:</b> <code>count = 10</code> → <b>C:</b> <code>int count = 10;</code><br>
+<code>True</code> → <code>true</code> &nbsp;·&nbsp; <code>and / or / not</code> → <code>&amp;&amp; / || / !</code></div>
+<h3>Gotchas</h3>
+<ul>
+<li><code>7 / 2</code> is <code>3</code> (integer division!). Use <code>7 / 2.0</code> to get <code>3.5</code>.</li>
+<li>Assign with <code>=</code>, compare with <code>==</code>.</li>
+<li>Use <code>const</code> or <code>#define</code> for values that never change, e.g. pin numbers: <code>const int LED = 2;</code></li>
+<li>An <code>int</code> on ESP32 is 32-bit (about ±2 billion).</li>
+</ul>`,
+ q:[{q:"Which line is valid C?", opts:["x = 5;","int x = 5;","int x = 5"], a:1, why:"Needs a type and a semicolon."},
+    {q:"What is  7 / 2  when both are int?", opts:["3.5","3","4"], a:1, why:"Integer division drops the remainder."},
+    {q:"Python's  and  is written in C as…", opts:["&&","&","and"], a:0, why:"&& is logical AND; or is ||; not is !."},
+    {q:"Fill in the type: ___ temp = 23.5;", fill:["float","double"], why:"float holds decimals."}]},
+
+{t:"4. Blink an LED", h:`
+<p>Most ESP32 dev boards have a built-in LED on <b>GPIO 2</b> (some use a different pin, check yours). A <b>GPIO</b> is a numbered pin you control from code.</p>
+<pre><code><span class="t">const int</span> LED = <span class="n">2</span>;
+
+<span class="t">void</span> setup() {
+  pinMode(LED, OUTPUT);       <span class="c">// this pin sends signals out</span>
+}
+
+<span class="t">void</span> loop() {
+  digitalWrite(LED, HIGH);    <span class="c">// pin = 3.3 V → LED on</span>
+  delay(<span class="n">500</span>);                 <span class="c">// wait 500 milliseconds</span>
+  digitalWrite(LED, LOW);     <span class="c">// pin = 0 V  → LED off</span>
+  delay(<span class="n">500</span>);
+}</code></pre>
+<ul>
+<li><code>pinMode(pin, OUTPUT)</code> – set direction. Always do this in <code>setup()</code>.</li>
+<li><code>digitalWrite(pin, HIGH/LOW)</code> – 3.3 V or 0 V. ESP32 logic is <b>3.3 V</b>, not 5 V.</li>
+<li><code>delay(ms)</code> – pause. 1000 ms = 1 s.</li>
+</ul>
+<div class="py"><b>Python (MicroPython):</b> <code>led = Pin(2, Pin.OUT); led.value(1); sleep_ms(500)</code></div>`,
+ q:[{q:"What voltage is HIGH on an ESP32 pin?", opts:["5 V","3.3 V","12 V"], a:1, why:"ESP32 is a 3.3 V chip. Never feed 5 V into its pins."},
+    {q:"How long is  delay(250);  ?", opts:["250 seconds","250 milliseconds","2.5 seconds"], a:1, why:"delay() takes milliseconds."},
+    {q:"Fill in: pinMode(LED, ___);  to make it an output", fill:["OUTPUT"], why:"OUTPUT (uppercase). The other main option is INPUT."},
+    {q:"Where should pinMode() normally go?", opts:["in setup()","in loop()","after loop()"], a:0, why:"You only need to configure the pin once."}]},
+
+{t:"5. Buttons & if/else", h:`
+<p>To <b>read</b> a pin use <code>digitalRead</code>. For a button wired between the pin and GND, use the chip's internal pull-up resistor so the pin isn't "floating":</p>
+<pre><code><span class="t">const int</span> BTN = <span class="n">4</span>, LED = <span class="n">2</span>;
+
+<span class="t">void</span> setup() {
+  pinMode(BTN, INPUT_PULLUP);   <span class="c">// idle = HIGH, pressed = LOW</span>
+  pinMode(LED, OUTPUT);
+}
+
+<span class="t">void</span> loop() {
+  <span class="k">if</span> (digitalRead(BTN) == LOW) {   <span class="c">// pressed</span>
+    digitalWrite(LED, HIGH);
+  } <span class="k">else</span> {
+    digitalWrite(LED, LOW);
+  }
+}</code></pre>
+<div class="py"><b>Python:</b> <code>if x == 1:</code> → <b>C:</b> <code>if (x == 1) { ... }</code><br>
+Parentheses are required; <code>elif</code> becomes <code>else if</code>.</div>
+<div class="tip"><b>Inverted logic:</b> with INPUT_PULLUP a pressed button reads <b>LOW</b>. It surprises everyone once.</div>
+<p>Comparisons: <code>==</code> <code>!=</code> <code>&lt;</code> <code>&gt;</code> <code>&lt;=</code> <code>&gt;=</code></p>`,
+ q:[{q:"With INPUT_PULLUP and a button to GND, a press reads…", opts:["HIGH","LOW","random"], a:1, why:"The button connects the pin to GND."},
+    {q:"Which is correct C?", opts:["if x == 1:","if (x == 1) {","if x = 1 then"], a:1, why:"Parentheses and braces."},
+    {q:"Python elif is ___ in C (two words)", fill:["else if"], why:"else if (condition) { ... }"},
+    {q:"Which compares two values?", opts:["=","==","=>"], a:1, why:"= assigns, == compares. Mixing them up is a classic bug."}]},
+
+{t:"6. Loops", h:`
+<pre><code><span class="c">// for: count from 0 to 4</span>
+<span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; <span class="n">5</span>; i++) {
+  digitalWrite(LED, HIGH); delay(<span class="n">100</span>);
+  digitalWrite(LED, LOW);  delay(<span class="n">100</span>);
+}
+
+<span class="c">// while: repeat while condition is true</span>
+<span class="k">while</span> (digitalRead(BTN) == HIGH) {
+  <span class="c">// wait until pressed</span>
+}</code></pre>
+<p><code>for (start; condition; step)</code> has three parts: where to begin, when to keep going, what to do after each round. <code>i++</code> means "add 1 to i".</p>
+<div class="py"><b>Python:</b> <code>for i in range(5):</code> → <b>C:</b> <code>for (int i = 0; i &lt; 5; i++)</code><br>
+Ranges are half-open, so <code>i &lt; 5</code> gives 0,1,2,3,4 (five times).</div>
+<div class="tip">Remember <code>loop()</code> is itself an endless loop, so you often don't need <code>while</code>.</div>`,
+ q:[{q:"How many times does  for (int i = 0; i < 3; i++)  run?", opts:["2","3","4"], a:1, why:"i = 0, 1, 2 → three times."},
+    {q:"i++ means…", opts:["i = i + 1","i = 1","i = i * 2"], a:0, why:"Increment by one."},
+    {q:"Fill in: ___ (x < 10) { x++; }  repeats while the condition holds", fill:["while"], why:"while checks the condition before each round."}]},
+
+{t:"7. Serial Monitor (print debugging)", h:`
+<p>Your ESP32 can send text to your PC over USB. This is your <code>print()</code>.</p>
+<pre><code><span class="t">void</span> setup() {
+  Serial.begin(<span class="n">115200</span>);        <span class="c">// start serial at 115200 baud</span>
+}
+
+<span class="t">void</span> loop() {
+  Serial.println(<span class="s">"Hello ESP32"</span>);
+  Serial.print(<span class="s">"uptime ms: "</span>);
+  Serial.println(millis());
+  delay(<span class="n">1000</span>);
+}</code></pre>
+<p>Open <i>Tools → Serial Monitor</i> and set the speed (bottom right) to <b>115200</b>, the same as in <code>begin()</code>. If you see garbage characters, the speeds don't match.</p>
+<ul>
+<li><code>Serial.print()</code> – no newline. <code>Serial.println()</code> – adds newline.</li>
+<li>Print variables directly: <code>Serial.println(count);</code></li>
+</ul>
+<div class="py"><b>Python:</b> <code>print("Hello")</code> → <b>C:</b> <code>Serial.println("Hello");</code></div>`,
+ q:[{q:"Which line starts serial communication?", opts:["Serial.start()","Serial.begin(115200);","print(115200)"], a:1, why:"Call it once in setup()."},
+    {q:"You see weird symbols in Serial Monitor. Most likely cause?", opts:["Wrong baud rate","Broken USB cable only","Missing semicolon"], a:0, why:"Both sides must use the same speed."},
+    {q:"Fill in: ___.println(\"Hi\");", fill:["Serial"], why:"Serial is the object for the USB serial port."}]},
+
+{t:"8. Functions & arrays", h:`
+<h3>Functions</h3>
+<pre><code><span class="c">// returnType name(parameters)</span>
+<span class="t">int</span> add(<span class="t">int</span> a, <span class="t">int</span> b) {
+  <span class="k">return</span> a + b;
+}
+
+<span class="t">void</span> blink(<span class="t">int</span> pin, <span class="t">int</span> times) {   <span class="c">// void = returns nothing</span>
+  <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; times; i++) {
+    digitalWrite(pin, HIGH); delay(<span class="n">150</span>);
+    digitalWrite(pin, LOW);  delay(<span class="n">150</span>);
+  }
+}</code></pre>
+<div class="py"><b>Python:</b> <code>def add(a, b): return a + b</code> → C needs the types: <code>int add(int a, int b)</code></div>
+<h3>Arrays</h3>
+<pre><code><span class="t">int</span> pins[] = {<span class="n">2</span>, <span class="n">4</span>, <span class="n">5</span>};      <span class="c">// like a Python list, but fixed size & one type</span>
+<span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; <span class="n">3</span>; i++) pinMode(pins[i], OUTPUT);</code></pre>
+<p>Index starts at <b>0</b>. <code>pins[3]</code> here is <b>out of bounds</b>: C will not warn you, it just reads garbage (or crashes the ESP32).</p>`,
+ q:[{q:"What does  void  mean before a function name?", opts:["It returns nothing","It cannot be called","It returns zero"], a:0, why:"void = no return value."},
+    {q:"For  int a[] = {10,20,30};  what is a[1]?", opts:["10","20","30"], a:1, why:"Index 0 is the first element."},
+    {q:"Python list vs C array: a C array…", opts:["can grow with append()","has a fixed size and one type","can mix numbers and text"], a:1, why:"Fixed size, single type (use Vector/other libs for growable ones)."}]},
+
+{t:"9. Analog input & PWM", h:`
+<h3>Reading analog (sensors, potentiometers)</h3>
+<pre><code><span class="t">int</span> v = analogRead(<span class="n">34</span>);   <span class="c">// 0 … 4095  (12-bit)  = 0 … 3.3 V</span>
+<span class="t">float</span> volts = v * <span class="n">3.3</span> / <span class="n">4095.0</span>;</code></pre>
+<p>Arduino Uno gives 0–1023 (10-bit). ESP32 gives <b>0–4095</b>. Pins 34–39 are input-only and great for this. Don't use ADC2 pins while Wi-Fi is on.</p>
+<h3>Analog "output" = PWM</h3>
+<p>The ESP32 has no true analog output on most pins. Instead it flips a pin on/off very fast; the fraction of "on" time (duty cycle) sets the average brightness or motor speed.</p>
+<pre><code><span class="c">// Arduino-ESP32 core 3.x</span>
+<span class="t">void</span> setup() {
+  ledcAttach(<span class="n">2</span>, <span class="n">5000</span>, <span class="n">8</span>);   <span class="c">// pin, 5 kHz, 8-bit (0-255)</span>
+}
+<span class="t">void</span> loop() {
+  <span class="k">for</span> (<span class="t">int</span> d = <span class="n">0</span>; d &lt;= <span class="n">255</span>; d++) { ledcWrite(<span class="n">2</span>, d); delay(<span class="n">5</span>); }  <span class="c">// fade in</span>
+}</code></pre>
+<div class="tip">On the older core 2.x use <code>ledcSetup(channel, freq, bits)</code> + <code>ledcAttachPin(pin, channel)</code> and <code>ledcWrite(channel, duty)</code>. Check your version in Boards Manager.</div>
+<p>Handy: <code>map(value, inMin, inMax, outMin, outMax)</code> rescales a number, e.g. <code>map(analogRead(34), 0, 4095, 0, 255)</code>.</p>`,
+ q:[{q:"Max value of analogRead() on ESP32?", opts:["255","1023","4095"], a:2, why:"12-bit ADC: 2^12 − 1 = 4095."},
+    {q:"With 8-bit PWM, what duty value is ~50% brightness?", opts:["50","128","255"], a:1, why:"0–255 range, so half is about 128."},
+    {q:"PWM works by…", opts:["outputting a real varying voltage","switching on/off very fast","lowering the chip clock"], a:1, why:"The on-time fraction gives the average level."},
+    {q:"Fill in: map(x, 0, 4095, 0, 255) turns 4095 into ___", fill:["255"], why:"map() rescales one range to another."}]},
+
+{t:"10. Timing with millis()", h:`
+<p><code>delay()</code> freezes the whole program. While it waits, buttons are ignored. To do two things at once, use <code>millis()</code> (milliseconds since power-on) and check "has enough time passed?":</p>
+<pre><code><span class="t">unsigned long</span> last = <span class="n">0</span>;
+<span class="t">bool</span> state = <span class="k">false</span>;
+
+<span class="t">void</span> loop() {
+  <span class="k">if</span> (millis() - last &gt;= <span class="n">500</span>) {   <span class="c">// 500 ms elapsed?</span>
+    last = millis();
+    state = !state;
+    digitalWrite(<span class="n">2</span>, state);
+  }
+  <span class="c">// ...other code (read buttons etc.) keeps running at full speed</span>
+}</code></pre>
+<div class="py"><b>Python:</b> same idea as <code>time.ticks_ms()</code> / <code>time.ticks_diff()</code> in MicroPython, or checking <code>time.time()</code>.</div>
+<p>Always write <code>now - last &gt;= interval</code> (not <code>now &gt;= last + interval</code>) so it still works when the counter wraps around after ~49 days.</p>`,
+ q:[{q:"Why avoid delay() in bigger programs?", opts:["It blocks everything else","It uses too much power only","It is not allowed on ESP32"], a:0, why:"Nothing else runs while delay() waits."},
+    {q:"millis() returns…", opts:["time of day","milliseconds since the board started","the current delay"], a:1, why:"A counter that starts at 0 on boot."},
+    {q:"Type for storing millis() values:", opts:["int","unsigned long","bool"], a:1, why:"int would overflow far too soon."}]},
+
+{t:"11. Wi-Fi: your first web request", h:`
+<p>This is where the ESP32 shines. Connect to your router and fetch a web page:</p>
+<pre><code><span class="k">#include</span> &lt;WiFi.h&gt;
+<span class="k">#include</span> &lt;HTTPClient.h&gt;
+
+<span class="t">const char</span>* SSID = <span class="s">"MyWiFi"</span>;
+<span class="t">const char</span>* PASS = <span class="s">"MyPassword"</span>;
+
+<span class="t">void</span> setup() {
+  Serial.begin(<span class="n">115200</span>);
+  WiFi.begin(SSID, PASS);
+  <span class="k">while</span> (WiFi.status() != WL_CONNECTED) { delay(<span class="n">300</span>); Serial.print(<span class="s">"."</span>); }
+  Serial.println(WiFi.localIP());
+
+  HTTPClient http;
+  http.begin(<span class="s">"http://worldtimeapi.org/api/ip"</span>);
+  <span class="t">int</span> code = http.GET();            <span class="c">// 200 = OK</span>
+  Serial.println(code);
+  Serial.println(http.getString());
+  http.end();
+}
+<span class="t">void</span> loop() {}</code></pre>
+<ul>
+<li><code>#include</code> loads a <b>library</b> (like Python's <code>import</code>).</li>
+<li>ESP32 Wi-Fi is <b>2.4 GHz only</b>.</li>
+<li>Never publish your Wi-Fi password in a public repo.</li>
+</ul>
+<h3>Where next?</h3>
+<p>Try: a web server (<code>WebServer.h</code>), MQTT (<code>PubSubClient</code>), Bluetooth LE, deep sleep for batteries, FreeRTOS tasks (<code>xTaskCreate</code>) to run code on both cores. Browse <i>File → Examples</i> in the IDE: it's full of working code.</p>
+<p><b>🎉 You finished the course!</b></p>`,
+ q:[{q:"Python's import is ___ in C (include the symbol)", fill:["#include"], why:"#include &lt;WiFi.h&gt; pulls in the library."},
+    {q:"Which Wi-Fi band does ESP32 support?", opts:["2.4 GHz","5 GHz","both"], a:0, why:"The classic ESP32 is 2.4 GHz only."},
+    {q:"Which call starts connecting to a network?", opts:["WiFi.begin(SSID, PASS);","WiFi.connect();","Serial.begin(SSID);"], a:0, why:"WiFi.begin then wait for WL_CONNECTED."}]}
+];
+
+// ---------- engine ----------
+const $ = s => document.querySelector(s);
+const done = JSON.parse(localStorage.getItem("esp32tut") || "{}");
+let cur = +(location.hash.slice(1)) || 0;
+if (cur < 0 || cur >= L.length) cur = 0;
+
+function menu() {
+  $("#menu").innerHTML = L.map((l, i) =>
+    `<a class="${i === cur ? "on " : ""}${done[i] ? "done" : ""}" onclick="go(${i})">${l.t}</a>`).join("");
+  const n = Object.keys(done).length, p = Math.round(100 * n / L.length);
+  $("#pct").textContent = p + "% complete";
+  $("#fill").style.width = p + "%";
+}
+
+function go(i) { cur = i; location.hash = i; render(); scrollTo(0, 0); }
+
+function render() {
+  const l = L[cur];
+  let h = `<h2>${l.t}</h2>${l.h}<h3>Quiz</h3>`;
+  l.q.forEach((q, qi) => {
+    h += `<div class="quiz" data-qi="${qi}"><h4>Question ${qi + 1}</h4><div>${q.fill ? q.q.replace("___", "") : q.q}</div>`;
+    h += q.fill
+      ? `<div class="fill" style="margin-top:8px"><input id="f${qi}" autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter')chkF(${qi})"><button onclick="chkF(${qi})">Check</button></div>`
+      : q.opts.map((o, oi) => `<button class="opt" onclick="pick(${qi},${oi},this)">${o.replace(/</g, "&lt;")}</button>`).join("");
+    h += `<div class="fb"></div></div>`;
+  });
+  h += `<div class="nextb"><button class="sec" ${cur ? "" : "disabled"} onclick="go(${cur - 1})">← Back</button>` +
+       (cur < L.length - 1 ? `<button onclick="go(${cur + 1})">Next →</button>` : `<span></span>`) + `</div>`;
+  $("#main").innerHTML = h;
+  // fill-in questions show the blank inline: re-insert the text with a visible ___ marker
+  l.q.forEach((q, qi) => { if (q.fill) document.querySelectorAll(".quiz")[qi].children[1].innerHTML = q.q.replace(/</g, "&lt;").replace("___", "<code>____</code>"); });
+  window.ok = {};
+  menu();
+}
+
+function mark(qi, good, why) {
+  const box = document.querySelectorAll(".quiz")[qi].querySelector(".fb");
+  box.className = "fb " + (good ? "ok" : "bad");
+  box.innerHTML = (good ? "✓ Correct! " : "✗ Not quite. ") + why;
+  if (good) {
+    ok[qi] = 1;
+    if (Object.keys(ok).length === L[cur].q.length) {
+      done[cur] = 1; localStorage.setItem("esp32tut", JSON.stringify(done)); menu();
+    }
+  }
+}
+
+function pick(qi, oi, btn) {
+  const q = L[cur].q[qi], good = oi === q.a;
+  btn.classList.add(good ? "ok" : "bad");
+  if (good) btn.parentNode.querySelectorAll(".opt").forEach(b => b.disabled = true);
+  mark(qi, good, q.why);
+}
+
+function chkF(qi) {
+  const q = L[cur].q[qi], v = $("#f" + qi).value.trim().toLowerCase();
+  mark(qi, q.fill.some(a => a.toLowerCase() === v), q.why);
+}
+
+addEventListener("hashchange", () => { const n = +location.hash.slice(1); if (n !== cur && n >= 0 && n < L.length) { cur = n; render(); } });
+render();
+</script>
+</body>
+</html>
