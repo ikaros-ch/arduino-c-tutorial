@@ -269,7 +269,54 @@ Ranges are half-open, so <code>i &lt; 5</code> gives 0,1,2,3,4 (five times).</di
     {q:"millis() returns…", opts:["time of day","milliseconds since the board started","the current delay"], a:1, why:"A counter that starts at 0 on boot."},
     {q:"Type for storing millis() values:", opts:["int","unsigned long","bool"], a:1, why:"int would overflow far too soon."}]},
 
-{t:"11. Wi-Fi: your first web request", h:`
+{t:"11. Using both cores (FreeRTOS tasks)", h:`
+<p>The classic ESP32 has <b>two CPU cores</b> (called core 0 and core 1). So far everything ran on one of them: Arduino's <code>loop()</code> runs on <b>core 1</b>, while Wi-Fi and Bluetooth work in the background mostly on core 0.</p>
+<p>To run two jobs truly at the same time you create a <b>task</b> (a FreeRTOS thread) and pin it to a core.</p>
+<pre><code><span class="t">void</span> blinkTask(<span class="t">void</span>* pv) {          <span class="c">// a task is a function that never returns</span>
+  pinMode(<span class="n">2</span>, OUTPUT);
+  <span class="k">for</span> (;;) {                          <span class="c">// endless loop</span>
+    digitalWrite(<span class="n">2</span>, HIGH); vTaskDelay(pdMS_TO_TICKS(<span class="n">200</span>));
+    digitalWrite(<span class="n">2</span>, LOW);  vTaskDelay(pdMS_TO_TICKS(<span class="n">200</span>));
+  }
+}
+
+<span class="t">void</span> setup() {
+  Serial.begin(<span class="n">115200</span>);
+  xTaskCreatePinnedToCore(
+    blinkTask,    <span class="c">// function to run</span>
+    <span class="s">"blink"</span>,      <span class="c">// name (for debugging)</span>
+    <span class="n">2048</span>,         <span class="c">// stack size in bytes</span>
+    NULL,         <span class="c">// parameter passed to the task</span>
+    <span class="n">1</span>,            <span class="c">// priority (higher = more important)</span>
+    NULL,         <span class="c">// handle (not needed)</span>
+    <span class="n">0</span>);           <span class="c">// run on core 0</span>
+}
+
+<span class="t">void</span> loop() {                         <span class="c">// runs on core 1 at the same time</span>
+  Serial.printf(<span class="s">"loop() is on core %d\\n"</span>, xPortGetCoreID());
+  delay(<span class="n">1000</span>);
+}</code></pre>
+<p>The LED blinks fast on core 0 while core 1 prints once a second, and neither blocks the other.</p>
+<div class="py"><b>Python:</b> like <code>threading.Thread(target=blink).start()</code>, except on the ESP32 the two threads can really run in parallel on separate cores.</div>
+<h3>Rules of thumb</h3>
+<ul>
+<li>A task function must <b>never return</b>. Use <code>for(;;)</code>, or call <code>vTaskDelete(NULL)</code> to end it.</li>
+<li>Inside tasks, <code>delay()</code> is fine. It only pauses that task.</li>
+<li>Give each task a <b>stack</b> (2048 to 4096 bytes is typical, more if it uses Wi-Fi or lots of variables).</li>
+<li>Don't use core 0 for heavy work if you use Wi-Fi or Bluetooth. Keep it light, or put your task on core 1.</li>
+<li>Single-core chips (ESP32-C3, ESP32-S2) have only core 0. There use <code>xTaskCreate()</code>.</li>
+</ul>
+<h3>Sharing data safely</h3>
+<p>Two tasks changing the same variable can collide (a <b>race condition</b>). For one simple shared flag or number mark it <code>volatile</code> so each core always re-reads it:</p>
+<pre><code><span class="k">volatile</span> <span class="t">int</span> counter = <span class="n">0</span>;     <span class="c">// written by one task, read by another</span></code></pre>
+<p>For real data passing use a <b>queue</b> (<code>xQueueCreate</code>, <code>xQueueSend</code>, <code>xQueueReceive</code>). It's thread-safe, and the receiving task sleeps until something arrives. For protecting a shared resource use a <b>mutex</b> (<code>xSemaphoreCreateMutex</code>).</p>`,
+ q:[{q:"On which core does Arduino's loop() run on a normal ESP32?", opts:["Core 0","Core 1","Both"], a:1, why:"loop() runs on core 1; Wi-Fi/Bluetooth use core 0 by default."},
+    {q:"What must a FreeRTOS task function never do?", opts:["use delay","return","print to Serial"], a:1, why:"Returning from a task crashes the ESP32. Loop forever or call vTaskDelete(NULL)."},
+    {q:"Which function creates a task pinned to a core?", opts:["xTaskCreatePinnedToCore","startThread","Core.run"], a:0, why:"Its last argument is the core number (0 or 1)."},
+    {q:"Two tasks both write the same variable. This risks a…", opts:["syntax error","race condition","stack overflow only"], a:1, why:"Use a queue or mutex to share data safely."},
+    {q:"Fill in: the endless-loop line in a task is  for(___)  { ... }", fill:[";"], why:"for(;;) has no start, condition or step, so it loops forever."}]},
+
+{t:"12. Wi-Fi: your first web request", h:`
 <p>This is where the ESP32 shines. Connect to your router and fetch a web page:</p>
 <pre><code><span class="k">#include</span> &lt;WiFi.h&gt;
 <span class="k">#include</span> &lt;HTTPClient.h&gt;
@@ -297,7 +344,7 @@ Ranges are half-open, so <code>i &lt; 5</code> gives 0,1,2,3,4 (five times).</di
 <li>Never publish your Wi-Fi password in a public repo.</li>
 </ul>
 <h3>Where next?</h3>
-<p>Try: a web server (<code>WebServer.h</code>), MQTT (<code>PubSubClient</code>), Bluetooth LE, deep sleep for batteries, FreeRTOS tasks (<code>xTaskCreate</code>) to run code on both cores. Browse <i>File → Examples</i> in the IDE: it's full of working code.</p>
+<p>Try: a web server (<code>WebServer.h</code>), MQTT (<code>PubSubClient</code>), Bluetooth LE, deep sleep for batteries. Browse <i>File → Examples</i> in the IDE: it's full of working code.</p>
 <p><b>🎉 You finished the course!</b></p>`,
  q:[{q:"Python's import is ___ in C (include the symbol)", fill:["#include"], why:"#include &lt;WiFi.h&gt; pulls in the library."},
     {q:"Which Wi-Fi band does ESP32 support?", opts:["2.4 GHz","5 GHz","both"], a:0, why:"The classic ESP32 is 2.4 GHz only."},
